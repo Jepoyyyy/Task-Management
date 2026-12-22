@@ -184,9 +184,9 @@ export class TaskService {
           { resolved_path: resolved }
         );
       }
-      folderCategory = parsed.data.folder_category ?? 'code_repo';
+      folderCategory = parsed.data.folder_category ?? 'workspace';
     } else {
-      folderCategory = parsed.data.folder_category ?? 'documentation';
+      folderCategory = parsed.data.folder_category ?? 'docs';
       targetPath = parsed.data.target_path?.trim() || null;
     }
 

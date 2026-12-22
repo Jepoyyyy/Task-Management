@@ -12,7 +12,7 @@ function makeTask(partial: Partial<Task> & { id: string; title: string }): Task 
     status: 'todo',
     task_type: 'coding',
     target_path: null,
-    folder_category: 'code_repo',
+    folder_category: 'workspace',
     linked_files: [],
     priority: null,
     due_date: null,

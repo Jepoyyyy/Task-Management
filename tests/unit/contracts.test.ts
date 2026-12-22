@@ -39,7 +39,7 @@ describe('shared Zod contracts', () => {
         repository_id: 'repo1',
         title: 'Write docs',
         task_type: 'non_coding',
-        folder_category: 'documentation',
+        folder_category: 'docs',
       }).success
     ).toBe(true);
 

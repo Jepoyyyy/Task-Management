@@ -1,5 +1,6 @@
 import type Database from 'better-sqlite3';
 import { accessSync, constants, existsSync } from 'fs';
+import { basename } from 'path';
 import { nanoid } from 'nanoid';
 import {
   DomainError,
@@ -66,6 +67,14 @@ function defaultBinaryCheck(binPath: string): boolean {
   }
 }
 
+export function buildCliArgs(cliBinary: string, resolvedCmd: string): string[] {
+  const binName = basename(cliBinary).toLowerCase();
+  if (binName === 'agy' || binName === 'agy.exe' || binName === 'agy.cmd') {
+    return ['-i', resolvedCmd];
+  }
+  return [resolvedCmd];
+}
+
 export class PtyService {
   private readonly activeBySessionId = new Map<string, ActiveSessionEntry>();
   private readonly activeSessionIdByRepo = new Map<string, string>();
@@ -105,7 +114,7 @@ export class PtyService {
   async startWorkflowSession(input: StartWorkflowSessionInput): Promise<WorkflowSession> {
     const repo = this.repoService.getById(input.repositoryId);
     const milestone = this.milestoneService.getById(input.milestoneId);
-    const stage = this.stageService.getById(input.stageId);
+    const stage = this.stageService.getEffectiveStageById(milestone.id, input.stageId);
 
     if (milestone.repository_id !== repo.id) {
       throw new DomainError(ERROR_CODES.VALIDATION_ERROR, 'Milestone does not belong to repository', 400);
@@ -178,7 +187,8 @@ export class PtyService {
     let ptyProc: PtyProcessLike;
     try {
       const spawnFn = this.spawner ?? (await this.loadNodePtySpawner());
-      ptyProc = spawnFn(cliBinary, [resolvedCmd], {
+      const cliArgs = buildCliArgs(cliBinary, resolvedCmd);
+      ptyProc = spawnFn(cliBinary, cliArgs, {
         name: 'xterm-256color',
         cols: 120,
         rows: 32,

@@ -47,12 +47,17 @@ export function TaskCard({
     : undefined;
 
   const priorityInfo = task.priority ? PRIORITY_META[task.priority] : null;
+  const categoryLabelMap: Record<string, string> = {
+    workspace: 'WorkSpace',
+    docs: 'docs',
+    custom: 'Custom',
+  };
   const pathText =
     task.task_type === 'coding'
       ? task.target_path || 'No target path'
       : task.target_path
         ? task.target_path
-        : `Category: ${task.folder_category ?? 'documentation'}`;
+        : `Category: ${categoryLabelMap[task.folder_category ?? 'docs'] ?? task.folder_category ?? 'docs'}`;
 
   return (
     <div ref={setNodeRef} style={style} className={isDragging ? 'opacity-60 z-30' : ''}>

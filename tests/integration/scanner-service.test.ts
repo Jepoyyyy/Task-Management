@@ -47,7 +47,7 @@ describe('ScannerService (T-07)', () => {
     rmSync(tempDir, { recursive: true, force: true });
   });
 
-  it('auto-detects 5 categories, skips node_modules, imports MD tasks, preserves SQLite status on rescan, and flags removed sources & missing coding targets', async () => {
+  it('auto-detects WorkSpace/docs categories, skips node_modules, imports MD tasks, preserves SQLite status on rescan, and flags removed sources & missing coding targets', async () => {
     const repo = repoService.create({ root_path: tempDir, name: 'ScanDemo' });
     const codingTask = taskService.create({
       repository_id: repo.id,
@@ -69,11 +69,8 @@ describe('ScannerService (T-07)', () => {
 
     const mappings = repoService.listMappings(repo.id);
     const categories = new Set(mappings.map((m) => m.category));
-    expect(categories.has('assets')).toBe(true);
-    expect(categories.has('workflows')).toBe(true);
-    expect(categories.has('documentation')).toBe(true);
-    expect(categories.has('code_repo')).toBe(true);
-    expect(categories.has('agents')).toBe(true);
+    expect(categories.has('workspace')).toBe(true);
+    expect(categories.has('docs')).toBe(true);
 
     // Move T-01 to in_progress in SQLite
     const tasksAfter1 = taskService.list({ repository_id: repo.id });
@@ -121,5 +118,44 @@ describe('ScannerService (T-07)', () => {
       code: ERROR_CODES.SCAN_IN_PROGRESS,
     });
     (scannerService as unknown as { activeLocks: Set<string> }).activeLocks.delete(repo.id);
+  });
+
+  it('honors manual WorkSpace/docs/Custom overrides including repo root (.) and external absolute folders', async () => {
+    const extDir = mkdtempSync(join(tmpdir(), 'rtm-scan-ext-'));
+    try {
+      mkdirSync(join(tempDir, 'custom-code'), { recursive: true });
+      writeFileSync(join(tempDir, 'custom-code', 'feature.ts'), 'export const f = 1;\n');
+      writeFileSync(join(tempDir, 'root-note.txt'), 'root note\n');
+      writeFileSync(join(extDir, 'shared.md'), '# Shared External Doc\n');
+
+      const repo = repoService.create({ root_path: tempDir, name: 'OverrideDemo' });
+      repoService.replaceMappings(repo.id, {
+        mappings: [
+          { category: 'workspace', label: 'WorkSpace', relative_path: 'custom-code', is_auto_detected: false },
+          { category: 'docs', label: 'docs', relative_path: '.', is_auto_detected: false },
+          { category: 'custom', label: 'External Docs', relative_path: extDir, is_auto_detected: false },
+        ],
+      });
+
+      const res = await scannerService.scanRepository(repo.id);
+      expect(res.status).toBe('ok');
+
+      // Manual override must suppress auto-detection for workspace & docs
+      const mappings = repoService.listMappings(repo.id);
+      expect(mappings.filter((m) => m.category === 'workspace').map((m) => m.relative_path)).toEqual(['custom-code']);
+      expect(mappings.filter((m) => m.category === 'docs').map((m) => m.relative_path)).toEqual(['.']);
+      expect(mappings.filter((m) => m.category === 'custom').map((m) => m.relative_path)).toEqual([extDir]);
+
+      const wsFiles = repoService.listCachedFiles(repo.id, { category: 'workspace' });
+      expect(wsFiles.some((f) => f.relative_path === 'custom-code/feature.ts')).toBe(true);
+
+      const docsFiles = repoService.listCachedFiles(repo.id, { category: 'docs' });
+      expect(docsFiles.some((f) => f.relative_path === 'root-note.txt')).toBe(true);
+
+      const customFiles = repoService.listCachedFiles(repo.id, { category: 'custom' });
+      expect(customFiles.some((f) => f.file_name === 'shared.md')).toBe(true);
+    } finally {
+      rmSync(extDir, { recursive: true, force: true });
+    }
   });
 });

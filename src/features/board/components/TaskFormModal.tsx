@@ -12,11 +12,8 @@ import { FormField, FormModal } from '@/components/shared';
 import { useCreateTask, useUpdateTask } from '../hooks/useTasks';
 
 const CATEGORY_OPTIONS = [
-  { value: 'assets', label: 'Assets' },
-  { value: 'workflows', label: 'Workflows' },
-  { value: 'documentation', label: 'Documentation' },
-  { value: 'code_repo', label: 'Code Repo' },
-  { value: 'agents', label: '.agents' },
+  { value: 'workspace', label: 'WorkSpace' },
+  { value: 'docs', label: 'docs' },
   { value: 'custom', label: 'Custom' },
 ];
 
@@ -54,7 +51,7 @@ export function TaskFormModal({
   defaultMilestoneId,
   defaultTargetPath,
   defaultTaskType = 'coding',
-  defaultFolderCategory = 'documentation',
+  defaultFolderCategory = 'docs',
   editingTask = null,
 }: TaskFormModalProps) {
   const [repositoryId, setRepositoryId] = useState(defaultRepositoryId ?? repositories[0]?.id ?? '');
@@ -92,7 +89,7 @@ export function TaskFormModal({
       setDescription(editingTask.description);
       setTaskType(editingTask.task_type);
       setTargetPath(editingTask.target_path ?? '');
-      setFolderCategory((editingTask.folder_category as FolderCategory) ?? 'documentation');
+      setFolderCategory((editingTask.folder_category as FolderCategory) ?? 'docs');
       setPriority(editingTask.priority ?? '');
       setDueDate(editingTask.due_date ?? '');
     } else {
@@ -162,7 +159,7 @@ export function TaskFormModal({
           description: description.trim(),
           task_type: taskType,
           target_path: taskType === 'coding' ? targetPath.trim() : targetPath.trim() || null,
-          folder_category: taskType === 'non_coding' ? folderCategory : 'code_repo',
+          folder_category: taskType === 'non_coding' ? folderCategory : 'workspace',
           priority: priorityVal,
           due_date: dueDate.trim() || null,
         });
@@ -174,7 +171,7 @@ export function TaskFormModal({
           description: description.trim(),
           task_type: taskType,
           target_path: taskType === 'coding' ? targetPath.trim() : targetPath.trim() || null,
-          folder_category: taskType === 'non_coding' ? folderCategory : 'code_repo',
+          folder_category: taskType === 'non_coding' ? folderCategory : 'workspace',
           priority: priorityVal,
           due_date: dueDate.trim() || null,
         });

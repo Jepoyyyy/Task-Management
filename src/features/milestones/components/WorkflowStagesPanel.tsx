@@ -2,6 +2,12 @@ import { useState } from 'react';
 import type { MilestoneStageStatus, WorkflowSession } from '@shared/contracts';
 import { Button } from '@/components/ui';
 import { AsyncStateBoundary, ConfirmDialog, StatusBadge } from '@/components/shared';
+import { WorkflowStagesEditor } from '@/features/settings/components/WorkflowStagesEditor';
+import {
+  useEnableMilestoneWorkflowOverride,
+  useMilestoneWorkflowConfig,
+  useResetMilestoneWorkflowOverride,
+} from '@/features/settings/hooks/useSettings';
 import { EmbeddedTerminalPanel } from '@/features/terminal/components/EmbeddedTerminalPanel';
 import { useMilestoneStages } from '../hooks/useMilestones';
 
@@ -33,9 +39,16 @@ export function WorkflowStagesPanel({
   onSessionEnded,
 }: WorkflowStagesPanelProps) {
   const { data: stages = [], isLoading, error, refetch } = useMilestoneStages(milestoneId);
+  const { data: wfConfig } = useMilestoneWorkflowConfig(milestoneId);
+  const enableOverride = useEnableMilestoneWorkflowOverride(milestoneId);
+  const resetOverride = useResetMilestoneWorkflowOverride(milestoneId);
   const [launchError, setLaunchError] = useState<string | null>(null);
   const [launchingStageId, setLaunchingStageId] = useState<string | null>(null);
   const [pendingSkipStage, setPendingSkipStage] = useState<MilestoneStageStatus | null>(null);
+  const [isEditingOverride, setEditingOverride] = useState(false);
+  const [isConfirmResetOpen, setConfirmResetOpen] = useState(false);
+
+  const isOverridden = Boolean(wfConfig?.is_overridden);
 
   const launchStage = async (stage: MilestoneStageStatus) => {
     setLaunchError(null);
@@ -101,14 +114,73 @@ export function WorkflowStagesPanel({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">
-          Run or re-run any workflow stage inside the integrated terminal.
-        </p>
-        <Button variant="secondary" size="sm" onClick={onConfigureStages}>
-          Configure Stages
-        </Button>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <p className="text-sm text-muted-foreground">
+            Run or re-run any workflow stage inside the integrated terminal.
+          </p>
+          <StatusBadge
+            tone={isOverridden ? 'primary' : 'neutral'}
+            label={isOverridden ? 'Scope: Milestone Override' : 'Scope: Global Default'}
+          />
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {isOverridden ? (
+            <>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setEditingOverride((prev) => !prev)}
+              >
+                {isEditingOverride ? 'Hide Editor' : 'Edit Milestone Stages'}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                isLoading={resetOverride.isPending}
+                onClick={() => setConfirmResetOpen(true)}
+              >
+                Reset to Global
+              </Button>
+            </>
+          ) : (
+            <Button
+              variant="secondary"
+              size="sm"
+              isLoading={enableOverride.isPending}
+              onClick={async () => {
+                setLaunchError(null);
+                try {
+                  await enableOverride.mutateAsync();
+                  setEditingOverride(true);
+                } catch (err) {
+                  setLaunchError(
+                    err instanceof Error ? err.message : 'Failed to enable milestone override'
+                  );
+                }
+              }}
+            >
+              Override for Milestone
+            </Button>
+          )}
+          <Button variant="secondary" size="sm" onClick={onConfigureStages}>
+            Global Settings
+          </Button>
+        </div>
       </div>
+
+      {isOverridden && isEditingOverride ? (
+        <WorkflowStagesEditor
+          milestoneId={milestoneId}
+          title="Milestone Workflow Override"
+          subtitle="Changes apply ONLY to this Milestone. Global workflow stages remain unchanged."
+          headerActions={
+            <Button variant="secondary" size="sm" onClick={() => setEditingOverride(false)}>
+              Done Editing
+            </Button>
+          }
+        />
+      ) : null}
 
       {launchError ? (
         <div
@@ -191,6 +263,21 @@ export function WorkflowStagesPanel({
           const target = pendingSkipStage;
           setPendingSkipStage(null);
           if (target) void launchStage(target);
+        }}
+      />
+
+      <ConfirmDialog
+        isOpen={isConfirmResetOpen}
+        title="Reset workflow stages to Global?"
+        description="Removes this Milestone's custom stage overrides and inherits the Global workflow preset again."
+        confirmLabel="Reset to Global"
+        variant="danger"
+        isLoading={resetOverride.isPending}
+        onCancel={() => setConfirmResetOpen(false)}
+        onConfirm={async () => {
+          await resetOverride.mutateAsync();
+          setEditingOverride(false);
+          setConfirmResetOpen(false);
         }}
       />
     </div>

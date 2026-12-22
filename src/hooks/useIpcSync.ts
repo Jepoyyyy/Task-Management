@@ -24,6 +24,7 @@ export function useIpcSync(onWorkflowCompleted?: (ev: WorkflowCompletedEvent) =>
       if (ev.entity === 'workflow_stage') {
         void qc.invalidateQueries({ queryKey: ['workflow-stages'] });
         void qc.invalidateQueries({ queryKey: ['milestone-stages'] });
+        void qc.invalidateQueries({ queryKey: ['milestone-workflow-config'] });
       }
       if (ev.entity === 'settings') {
         void qc.invalidateQueries({ queryKey: ['settings'] });

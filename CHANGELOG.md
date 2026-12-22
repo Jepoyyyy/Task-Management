@@ -2,6 +2,15 @@
 
 All notable changes to **TaskSelf** (`repo-task-manager`) are documented in this file.
 
+## [1.1.0] - 2026-12-22
+
+### Fixed
+- **`agy` Embedded Terminal Launch (`PtyService`)**: Added `buildCliArgs()` passing `-i <prompt>` (`--prompt-interactive`) for `agy` binaries instead of a positional argument (eliminating exit code `2` `unexpected argument` errors).
+
+### Changed
+- **Two-Tier Workflow Stages (`D-031`, supersedes `D-027`)**: Added `milestone_workflow_stages` SQLite table (Migration v2), relaxed `workflow_sessions.stage_id` FK, added per-Milestone workflow override REST endpoints, and added `"Override for Milestone"`, inline editor, and `"Reset to Global"` controls inside `WorkflowStagesPanel`. Default remains Global preset.
+- **Streamlined 3-Category Foldering + Native Folder Picker Overrides (`D-032`, supersedes `D-006`)**: Simplified categories to `WorkSpace`, `docs`, and `Custom` across Migration v2, contracts, `ScannerService`, `FolderExplorerView`, `FolderMappingModal`, `TaskFormModal`, and `TaskCard`. Added a **Browse** button per mapping row launching the native OS folder picker directly from `repository.root_path`, supporting relative paths, repo root (`.`), and external absolute folders.
+
 ## [1.0.0] - 2026-12-22
 
 ### Added

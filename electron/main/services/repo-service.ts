@@ -1,5 +1,5 @@
 import type Database from 'better-sqlite3';
-import { basename } from 'path';
+import { basename, isAbsolute, normalize } from 'path';
 import { nanoid } from 'nanoid';
 import {
   CreateRepositorySchema,
@@ -246,7 +246,16 @@ export class RepoService {
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
       `);
       for (const m of parsed.data.mappings) {
-        const cleanRel = m.relative_path.replace(/^\/+|\/+$/g, '');
+        const trimmed = m.relative_path.trim();
+        if (!trimmed) continue;
+        let cleanRel: string;
+        if (trimmed === '.') {
+          cleanRel = '.';
+        } else if (isAbsolute(trimmed)) {
+          cleanRel = normalize(trimmed).replace(/[\\/]+$/, '') || '/';
+        } else {
+          cleanRel = trimmed.replace(/^[\\/]+|[\\/]+$/g, '');
+        }
         if (!cleanRel) continue;
         insert.run(nanoid(), repositoryId, m.category, m.label, cleanRel, m.is_auto_detected ? 1 : 0, now, now);
       }

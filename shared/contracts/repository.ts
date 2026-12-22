@@ -1,11 +1,8 @@
 import { z } from 'zod';
 
 export const FOLDER_CATEGORIES = [
-  'assets',
-  'workflows',
-  'documentation',
-  'code_repo',
-  'agents',
+  'workspace',
+  'docs',
   'custom',
 ] as const;
 

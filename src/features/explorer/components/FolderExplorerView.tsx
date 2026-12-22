@@ -8,16 +8,14 @@ import { FolderMappingModal } from './FolderMappingModal';
 
 const CATEGORY_RAIL: Array<{ key: FolderCategory | 'all'; label: string }> = [
   { key: 'all', label: 'All Files' },
-  { key: 'assets', label: 'Assets' },
-  { key: 'workflows', label: 'Workflows' },
-  { key: 'documentation', label: 'Documentation' },
-  { key: 'code_repo', label: 'Code Repo' },
-  { key: 'agents', label: '.agents' },
+  { key: 'workspace', label: 'WorkSpace' },
+  { key: 'docs', label: 'docs' },
   { key: 'custom', label: 'Custom' },
 ];
 
 export interface FolderExplorerViewProps {
   repositoryId: string;
+  repoRootPath: string;
   onCreateTaskFromFile: (file: CachedFile) => void;
   onMappingsUpdated: () => void;
 }
@@ -35,6 +33,7 @@ function formatBytes(bytes: number): string {
  */
 export function FolderExplorerView({
   repositoryId,
+  repoRootPath,
   onCreateTaskFromFile,
   onMappingsUpdated,
 }: FolderExplorerViewProps) {
@@ -137,6 +136,7 @@ export function FolderExplorerView({
 
       <FolderMappingModal
         repositoryId={repositoryId}
+        repoRootPath={repoRootPath}
         mappings={mappings}
         isOpen={isMappingModalOpen}
         onClose={() => setMappingModalOpen(false)}

@@ -1,6 +1,6 @@
 import type Database from 'better-sqlite3';
 import { promises as fs } from 'fs';
-import { join, relative } from 'path';
+import { isAbsolute, join, relative } from 'path';
 import { nanoid } from 'nanoid';
 import {
   DomainError,
@@ -33,11 +33,8 @@ export const DEFAULT_CATEGORY_ALIASES: Record<
   Exclude<FolderCategory, 'custom'>,
   { label: string; aliases: string[] }
 > = {
-  assets: { label: 'Assets', aliases: ['assets', 'public/assets', 'media', 'static'] },
-  workflows: { label: 'Workflows', aliases: ['workflows', 'workflow', '.github/workflows', 'docs/workflows'] },
-  documentation: { label: 'Documentation', aliases: ['docs', 'documentation', 'doc', 'notes'] },
-  code_repo: { label: 'Code Repo', aliases: ['src', 'app', 'code', 'packages', 'apps'] },
-  agents: { label: '.agents', aliases: ['.agents', 'agents', '.claude', '.gemini'] },
+  workspace: { label: 'WorkSpace', aliases: ['src', 'app', 'code', 'packages', 'apps'] },
+  docs: { label: 'docs', aliases: ['docs', 'documentation', 'doc', 'notes', 'docs/workflows'] },
 };
 
 interface WalkedEntry {
@@ -109,17 +106,19 @@ export class ScannerService {
       // 1. Async read-only walk within hard bounds (BR-04, BR-05)
       const entries = await this.walkReadOnly(repo.root_path);
 
-      // 2. Auto-detect 5 default categories + preserve existing custom/manual mappings
+      // 2. Preserve manual overrides (D-032) & auto-detect WorkSpace/docs only when not manually overridden
       const existingManualMappings = this.db
         .prepare('SELECT category, label, relative_path FROM folder_mappings WHERE repository_id = ? AND is_auto_detected = 0')
         .all(repositoryId) as Array<{ category: FolderCategory; label: string; relative_path: string }>;
 
+      const manualCategories = new Set(existingManualMappings.map((m) => m.category));
       const dirSet = new Set(entries.filter((e) => e.isDirectory).map((e) => e.relativePath));
       const detectedMappings: Array<{ category: FolderCategory; label: string; relative_path: string; is_auto_detected: number }> = [];
 
       for (const [cat, spec] of Object.entries(DEFAULT_CATEGORY_ALIASES) as Array<
         [Exclude<FolderCategory, 'custom'>, { label: string; aliases: string[] }]
       >) {
+        if (manualCategories.has(cat)) continue;
         for (const alias of spec.aliases) {
           if (dirSet.has(alias)) {
             detectedMappings.push({
@@ -132,17 +131,37 @@ export class ScannerService {
         }
       }
 
+      // Index any external absolute folder overrides read-only within remaining MAX_CACHED_FILES budget
+      const externalEntries: Array<WalkedEntry & { forcedCategory: FolderCategory }> = [];
+      for (const m of existingManualMappings) {
+        if (!isAbsolute(m.relative_path) || !isExistingDirectory(m.relative_path)) continue;
+        const remaining = MAX_CACHED_FILES - entries.length - externalEntries.length;
+        if (remaining <= 0) break;
+        const walkedExt = await this.walkReadOnly(m.relative_path, remaining);
+        for (const ext of walkedExt) {
+          externalEntries.push({
+            ...ext,
+            relativePath: join(m.relative_path, ext.relativePath).replaceAll('\\', '/'),
+            forcedCategory: m.category,
+          });
+        }
+      }
+
       const allMappings = [
         ...existingManualMappings.map((m) => ({ ...m, is_auto_detected: 0 })),
         ...detectedMappings,
       ];
-      // Sort longest relative_path first so nested mappings like docs/workflows win over docs
-      const sortedForMatch = [...allMappings].sort(
-        (a, b) => b.relative_path.length - a.relative_path.length
-      );
+      // Sort longest relative_path first so nested mappings win; keep '.' root fallback last
+      const sortedForMatch = [...allMappings].sort((a, b) => {
+        if (a.relative_path === '.' && b.relative_path !== '.') return 1;
+        if (b.relative_path === '.' && a.relative_path !== '.') return -1;
+        return b.relative_path.length - a.relative_path.length;
+      });
 
       const categorizePath = (relPath: string): string => {
         for (const m of sortedForMatch) {
+          if (m.relative_path === '.') return m.category;
+          if (isAbsolute(m.relative_path)) continue;
           if (relPath === m.relative_path || relPath.startsWith(`${m.relative_path}/`)) {
             return m.category;
           }
@@ -182,7 +201,7 @@ export class ScannerService {
               taskIndex: item.taskIndex,
               title: item.title,
               normalizedTitle: item.normalizedTitle,
-              category: cat === 'uncategorized' ? 'documentation' : cat,
+              category: cat === 'uncategorized' ? 'docs' : cat,
             });
           }
         } catch {
@@ -219,6 +238,19 @@ export class ScannerService {
             nanoid(),
             repositoryId,
             categorizePath(e.relativePath),
+            e.relativePath,
+            e.fileName,
+            e.isDirectory ? 1 : 0,
+            e.sizeBytes,
+            e.depth,
+            now
+          );
+        }
+        for (const e of externalEntries) {
+          insertCache.run(
+            nanoid(),
+            repositoryId,
+            e.forcedCategory,
             e.relativePath,
             e.fileName,
             e.isDirectory ? 1 : 0,
@@ -334,7 +366,7 @@ export class ScannerService {
       return {
         repository_id: repositoryId,
         status: 'ok',
-        files_indexed: entries.length,
+        files_indexed: entries.length + externalEntries.length,
         markdown_files_scanned: markdownScannedCount,
         tasks_inserted: tasksInserted,
         tasks_marked_source_removed: tasksMarkedSourceRemoved,
@@ -348,11 +380,11 @@ export class ScannerService {
     }
   }
 
-  private async walkReadOnly(rootPath: string): Promise<WalkedEntry[]> {
+  private async walkReadOnly(rootPath: string, limit = MAX_CACHED_FILES): Promise<WalkedEntry[]> {
     const results: WalkedEntry[] = [];
     const queue: Array<{ absDir: string; depth: number }> = [{ absDir: rootPath, depth: 0 }];
 
-    while (queue.length > 0 && results.length < MAX_CACHED_FILES) {
+    while (queue.length > 0 && results.length < limit) {
       const current = queue.shift()!;
       if (current.depth >= MAX_SCAN_DEPTH) continue;
 
@@ -364,7 +396,7 @@ export class ScannerService {
       }
 
       for (const dirent of dirEntries) {
-        if (results.length >= MAX_CACHED_FILES) break;
+        if (results.length >= limit) break;
         if (dirent.isSymbolicLink()) continue;
         if (dirent.isDirectory() && SCAN_IGNORE_DIRS.has(dirent.name)) continue;
 

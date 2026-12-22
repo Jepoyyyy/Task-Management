@@ -1,4 +1,6 @@
 import { BrowserWindow, dialog, ipcMain } from 'electron';
+import { existsSync } from 'fs';
+import { dirname } from 'path';
 import {
   DomainError,
   ERROR_CODES,
@@ -17,6 +19,14 @@ function toIpcError(err: unknown): { code: typeof ERROR_CODES[keyof typeof ERROR
   };
 }
 
+function resolveDialogDefaultPath(defaultPath?: string): string | undefined {
+  if (!defaultPath) return undefined;
+  if (existsSync(defaultPath)) return defaultPath;
+  const parent = dirname(defaultPath);
+  if (parent && parent !== defaultPath && existsSync(parent)) return parent;
+  return undefined;
+}
+
 export function registerIpcHandlers(
   services: AppServices,
   getMainWindow: () => BrowserWindow | null
@@ -29,7 +39,7 @@ export function registerIpcHandlers(
   ipcMain.handle('rtm:dialog:pick-folder', async (_ev, defaultPath?: string) => {
     const parent = getMainWindow() ?? BrowserWindow.getFocusedWindow();
     const options: Electron.OpenDialogOptions = {
-      defaultPath,
+      defaultPath: resolveDialogDefaultPath(defaultPath),
       properties: ['openDirectory'],
     };
     const res = parent
@@ -44,7 +54,7 @@ export function registerIpcHandlers(
     async (_ev, mode: 'file' | 'folder', defaultPath?: string) => {
       const parent = getMainWindow() ?? BrowserWindow.getFocusedWindow();
       const options: Electron.OpenDialogOptions = {
-        defaultPath,
+        defaultPath: resolveDialogDefaultPath(defaultPath),
         properties: mode === 'folder' ? ['openDirectory'] : ['openFile'],
       };
       const res = parent

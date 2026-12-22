@@ -226,7 +226,10 @@ export class MilestoneService {
   getStageStatuses(milestoneId: string): MilestoneStageStatus[] {
     const milestone = this.getById(milestoneId);
     const repo = this.repoService.getById(milestone.repository_id);
-    const stages = this.workflowStageService.list().filter((s) => s.is_enabled);
+    const { isOverridden, stages: effectiveStages } =
+      this.workflowStageService.listEffectiveForMilestone(milestoneId);
+    const stages = effectiveStages.filter((s) => s.is_enabled);
+    const source: MilestoneStageStatus['source'] = isOverridden ? 'milestone' : 'global';
 
     let firstMissingSeen = false;
     const completedSessionStmt = this.db.prepare(
@@ -273,6 +276,7 @@ export class MilestoneService {
         expected_artifact_path: expectedRel,
         artifact_exists: exists,
         status,
+        source,
       };
     });
   }

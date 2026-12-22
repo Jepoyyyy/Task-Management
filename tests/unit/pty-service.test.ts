@@ -41,6 +41,7 @@ describe('PtyService (T-08)', () => {
     const stage = stageService.list()[0];
 
     let capturedEnv: Record<string, string> = {};
+    let capturedArgs: string[] = [];
     let exitHandler: ((ev: { exitCode: number }) => void) | null = null;
     const killMock = vi.fn();
 
@@ -51,7 +52,8 @@ describe('PtyService (T-08)', () => {
       stageService,
       settingsService,
       scannerService,
-      (_file, _args, opts): PtyProcessLike => {
+      (_file, args, opts): PtyProcessLike => {
+        capturedArgs = args;
         capturedEnv = opts.env;
         return {
           onData: () => {},
@@ -72,6 +74,7 @@ describe('PtyService (T-08)', () => {
       stageId: stage.id,
     });
 
+    expect(capturedArgs).toEqual(['-i', '/rtm-discover auth']);
     expect(capturedEnv.RTM_API_URL).toBe('http://127.0.0.1:43123');
     expect(capturedEnv.RTM_REPO_ID).toBe(repo.id);
     expect(capturedEnv.RTM_MILESTONE_ID).toBe(ms.id);
@@ -156,5 +159,40 @@ describe('PtyService (T-08)', () => {
     expect(failed.session.exit_code).toBe(1);
     exitHandler!({ exitCode: 1 });
     expect(exitEvents[1]).toMatchObject({ session_id: s2.id, closed_by_callback: true });
+  });
+
+  it('passes prompt positionally for non-agy CLIs', async () => {
+    const repo = repoService.create({ root_path: tempDir });
+    const ms = milestoneService.create({ repository_id: repo.id, title: 'Other', slug: 'other', milestone_type: 'workflow' });
+    const stage = stageService.list()[0];
+    settingsService.update({ cli_binary_path: '/usr/local/bin/claude' });
+
+    let capturedArgs: string[] = [];
+    const ptyService = new PtyService(
+      ctx.db,
+      repoService,
+      milestoneService,
+      stageService,
+      settingsService,
+      scannerService,
+      (_file, args): PtyProcessLike => {
+        capturedArgs = args;
+        return {
+          onData: () => {},
+          onExit: () => {},
+          write: () => {},
+          resize: () => {},
+          kill: () => {},
+        };
+      },
+      () => true
+    );
+
+    await ptyService.startWorkflowSession({
+      repositoryId: repo.id,
+      milestoneId: ms.id,
+      stageId: stage.id,
+    });
+    expect(capturedArgs).toEqual(['/rtm-discover other']);
   });
 });

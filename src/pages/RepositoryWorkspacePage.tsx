@@ -140,11 +140,11 @@ export function RepositoryWorkspacePage({
   }
 
   const handleLinkFileToTask = (file: CachedFile) => {
-    const isCode = file.category === 'code_repo';
+    const isCode = file.category === 'workspace';
     setEditingTask(null);
     setLinkedFilePreset({
       path: file.relative_path,
-      category: (isCode ? 'code_repo' : (file.category as FolderCategory)) || 'documentation',
+      category: (isCode ? 'workspace' : (file.category as FolderCategory)) || 'docs',
     });
     setTaskModalOpen(true);
   };
@@ -292,6 +292,7 @@ export function RepositoryWorkspacePage({
       {tab === 'explorer' ? (
         <FolderExplorerView
           repositoryId={repository.id}
+          repoRootPath={repository.root_path}
           onCreateTaskFromFile={handleLinkFileToTask}
           onMappingsUpdated={handleRefreshScan}
         />
@@ -321,12 +322,12 @@ export function RepositoryWorkspacePage({
         defaultTargetPath={linkedFilePreset?.path}
         defaultTaskType={
           linkedFilePreset
-            ? linkedFilePreset.category === 'code_repo'
+            ? linkedFilePreset.category === 'workspace'
               ? 'coding'
               : 'non_coding'
             : 'coding'
         }
-        defaultFolderCategory={linkedFilePreset?.category ?? 'documentation'}
+        defaultFolderCategory={linkedFilePreset?.category ?? 'docs'}
         editingTask={editingTask}
       />
 

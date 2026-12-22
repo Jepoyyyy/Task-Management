@@ -55,6 +55,13 @@ export interface MilestoneStageStatus extends WorkflowStage {
   expected_artifact_path: string;
   artifact_exists: boolean;
   status: 'artifact_found' | 'ready' | 'not_started';
+  source?: 'global' | 'milestone';
+}
+
+export interface MilestoneWorkflowConfig {
+  milestone_id: string;
+  is_overridden: boolean;
+  stages: WorkflowStage[];
 }
 
 export interface WorkflowSession {

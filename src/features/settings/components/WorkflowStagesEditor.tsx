@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react';
 import type { WorkflowStage } from '@shared/contracts';
 import { Button, Card, Checkbox, Input } from '@/components/ui';
@@ -6,22 +6,42 @@ import { AsyncStateBoundary, ConfirmDialog, FormField, FormModal, StatusBadge } 
 import {
   useCreateWorkflowStage,
   useDeleteWorkflowStage,
+  useMilestoneWorkflowConfig,
   useReorderWorkflowStages,
   useUpdateWorkflowStage,
   useWorkflowStages,
 } from '../hooks/useSettings';
 
+export interface WorkflowStagesEditorProps {
+  milestoneId?: string;
+  title?: string;
+  subtitle?: string;
+  headerActions?: ReactNode;
+}
+
 /**
- * Configurable Workflow Stages CRUD manager (add, edit, reorder, toggle enabled with plain ON/OFF status).
+ * Configurable Workflow Stages CRUD manager supporting both Global preset and Per-Milestone overrides.
  * @example
  * <WorkflowStagesEditor />
+ * <WorkflowStagesEditor milestoneId={milestone.id} title="Milestone Workflow Stages" />
  */
-export function WorkflowStagesEditor() {
-  const { data: stages = [], isLoading, error, refetch } = useWorkflowStages();
-  const createStage = useCreateWorkflowStage();
-  const updateStage = useUpdateWorkflowStage();
-  const reorderStages = useReorderWorkflowStages();
-  const deleteStage = useDeleteWorkflowStage();
+export function WorkflowStagesEditor({
+  milestoneId,
+  title,
+  subtitle,
+  headerActions,
+}: WorkflowStagesEditorProps = {}) {
+  const globalQuery = useWorkflowStages();
+  const milestoneQuery = useMilestoneWorkflowConfig(milestoneId ?? '', Boolean(milestoneId));
+  const stages = milestoneId ? (milestoneQuery.data?.stages ?? []) : (globalQuery.data ?? []);
+  const isLoading = milestoneId ? milestoneQuery.isLoading : globalQuery.isLoading;
+  const error = milestoneId ? milestoneQuery.error : globalQuery.error;
+  const refetch = milestoneId ? milestoneQuery.refetch : globalQuery.refetch;
+
+  const createStage = useCreateWorkflowStage(milestoneId);
+  const updateStage = useUpdateWorkflowStage(milestoneId);
+  const reorderStages = useReorderWorkflowStages(milestoneId);
+  const deleteStage = useDeleteWorkflowStage(milestoneId);
 
   const [editingStage, setEditingStage] = useState<WorkflowStage | null>(null);
   const [isModalOpen, setModalOpen] = useState(false);
@@ -98,15 +118,18 @@ export function WorkflowStagesEditor() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-col gap-0.5">
           <h2 className="text-base font-bold text-foreground">
-            Configurable Workflow Stages
+            {title ?? 'Configurable Workflow Stages'}
           </h2>
           <p className="text-xs text-subtle-foreground">
-            Duplicated from wf-pipeline — reorder, edit commands, or add custom stages.
+            {subtitle ?? 'Duplicated from wf-pipeline — reorder, edit commands, or add custom stages.'}
           </p>
         </div>
-        <Button size="sm" onClick={openCreate}>
-          + Add Stage
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {headerActions}
+          <Button size="sm" onClick={openCreate}>
+            + Add Stage
+          </Button>
+        </div>
       </div>
 
       <AsyncStateBoundary

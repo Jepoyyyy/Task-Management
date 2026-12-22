@@ -194,6 +194,84 @@ export function createApiApp(services: AppServices): Hono {
     return c.json({ data: services.milestoneService.getStageStatuses(c.req.param('id')) });
   });
 
+  // Per-Milestone Workflow Stage Overrides (D-031, FR-08)
+  app.get('/api/milestones/:id/workflow-stages', (c) => {
+    return c.json({ data: services.workflowStageService.getMilestoneConfig(c.req.param('id')) });
+  });
+
+  app.post('/api/milestones/:id/workflow-stages/override', (c) => {
+    const milestoneId = c.req.param('id');
+    const config = services.workflowStageService.enableMilestoneOverride(milestoneId);
+    services.eventBus.emitDataChanged({
+      entity: 'workflow_stage',
+      action: 'created',
+      milestone_id: milestoneId,
+    });
+    return c.json({ data: config });
+  });
+
+  app.delete('/api/milestones/:id/workflow-stages/override', (c) => {
+    const milestoneId = c.req.param('id');
+    const config = services.workflowStageService.resetMilestoneOverride(milestoneId);
+    services.eventBus.emitDataChanged({
+      entity: 'workflow_stage',
+      action: 'deleted',
+      milestone_id: milestoneId,
+    });
+    return c.json({ data: config });
+  });
+
+  app.post('/api/milestones/:id/workflow-stages', async (c) => {
+    const milestoneId = c.req.param('id');
+    const body = await parseJsonBody(c);
+    const stage = services.workflowStageService.createForMilestone(milestoneId, body);
+    services.eventBus.emitDataChanged({
+      entity: 'workflow_stage',
+      action: 'created',
+      milestone_id: milestoneId,
+    });
+    return c.json({ data: stage }, 201);
+  });
+
+  app.put('/api/milestones/:id/workflow-stages/reorder', async (c) => {
+    const milestoneId = c.req.param('id');
+    const body = await parseJsonBody(c);
+    const stages = services.workflowStageService.reorderForMilestone(milestoneId, body);
+    services.eventBus.emitDataChanged({
+      entity: 'workflow_stage',
+      action: 'reordered',
+      milestone_id: milestoneId,
+    });
+    return c.json({ data: stages });
+  });
+
+  app.patch('/api/milestones/:id/workflow-stages/:stageId', async (c) => {
+    const milestoneId = c.req.param('id');
+    const body = await parseJsonBody(c);
+    const stage = services.workflowStageService.updateForMilestone(
+      milestoneId,
+      c.req.param('stageId'),
+      body
+    );
+    services.eventBus.emitDataChanged({
+      entity: 'workflow_stage',
+      action: 'updated',
+      milestone_id: milestoneId,
+    });
+    return c.json({ data: stage });
+  });
+
+  app.delete('/api/milestones/:id/workflow-stages/:stageId', (c) => {
+    const milestoneId = c.req.param('id');
+    services.workflowStageService.deleteForMilestone(milestoneId, c.req.param('stageId'));
+    services.eventBus.emitDataChanged({
+      entity: 'workflow_stage',
+      action: 'deleted',
+      milestone_id: milestoneId,
+    });
+    return c.json({ data: { deleted: true } });
+  });
+
   // Tasks
   app.get('/api/tasks', (c) => {
     const tasks = services.taskService.list({

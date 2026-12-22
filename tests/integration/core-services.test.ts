@@ -160,4 +160,40 @@ describe('Core Domain Services (T-06)', () => {
     });
     expect(t3.task_index).toBe('T-03');
   });
+
+  it('supports per-milestone workflow stage overrides cloned from global with Reset to Global (D-031)', () => {
+    const repo = repoService.create({ root_path: tempDir });
+    const ms1 = milestoneService.create({ repository_id: repo.id, title: 'MS1', slug: 'ms1', milestone_type: 'workflow' });
+    const ms2 = milestoneService.create({ repository_id: repo.id, title: 'MS2', slug: 'ms2', milestone_type: 'workflow' });
+
+    // Initially both inherit global preset (8 stages)
+    expect(stageService.getMilestoneConfig(ms1.id).is_overridden).toBe(false);
+    expect(milestoneService.getStageStatuses(ms1.id)[0].source).toBe('global');
+
+    // Clone & override MS1 only
+    const enabled = stageService.enableMilestoneOverride(ms1.id);
+    expect(enabled.is_overridden).toBe(true);
+    expect(enabled.stages).toHaveLength(8);
+    expect(milestoneService.getStageStatuses(ms1.id)[0].source).toBe('milestone');
+
+    // Adding & editing in MS1 does not mutate Global or MS2
+    const added = stageService.createForMilestone(ms1.id, {
+      stage_key: 'qa-check',
+      name: 'QA Check',
+      skill_command: '/rtm-qa {{slug}}',
+      artifact_filename: '05b-qa.md',
+    });
+    expect(stageService.getMilestoneConfig(ms1.id).stages).toHaveLength(9);
+    expect(stageService.list()).toHaveLength(8);
+    expect(stageService.getMilestoneConfig(ms2.id).stages).toHaveLength(8);
+
+    // Effective lookup resolves milestone-specific stage ID
+    expect(stageService.getEffectiveStageById(ms1.id, added.id).name).toBe('QA Check');
+
+    // Reset reverts MS1 back to global
+    const reset = stageService.resetMilestoneOverride(ms1.id);
+    expect(reset.is_overridden).toBe(false);
+    expect(reset.stages).toHaveLength(8);
+    expect(milestoneService.getStageStatuses(ms1.id)[0].source).toBe('global');
+  });
 });

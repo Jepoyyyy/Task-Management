@@ -7,8 +7,8 @@ No login, no cloud sync, no background daemon — everything lives on your machi
 ## Core Capabilities
 
 - **Multi-Repository Workspace (`BF-01`)**: Register local repository roots, detect moved/missing directories with inline recovery banners, and hard-delete metadata from SQLite only (never deletes files on disk).
-- **Lazy Auto-Scan & Folder Explorer (`BF-02`)**: Read-only scan triggered strictly on repository selection (depth `<= 6`, `<= 5,000` cached entries/repo, `.md <= 1 MB` partial skip, skips `.git`, `node_modules`, `dist`, `build`, `target`, `.next`, `__pycache__`, `.venv`, `vendor`, and symlinks). Maps 5 default folder categories (`Assets`, `Workflows`, `Documentation`, `Code Repo`, `.agents`) plus `Custom`.
-- **Milestones & Embedded PTY Workflow Terminal (`BF-03`)**: Group work into `Workflow` or `Quick/Fix` Milestones (plus a default `General` fallback). Run any of the 8 configurable workflow stages (`/rtm-discover`..`/rtm-ship`) directly inside a theme-matched light `xterm.js` + `node-pty` terminal (max 1 active PTY per repo, non-zero exit retention with Retry, Close & Rescan fallback, and automatic completion callback).
+- **Lazy Auto-Scan & Folder Explorer (`BF-02`)**: Read-only scan triggered strictly on repository selection (depth `<= 6`, `<= 5,000` cached entries/repo, `.md <= 1 MB` partial skip, skips `.git`, `node_modules`, `dist`, `build`, `target`, `.next`, `__pycache__`, `.venv`, `vendor`, and symlinks). Uses 3 streamlined categories (`WorkSpace`, `docs`, `Custom`) — all overridable (relative subfolder, repo root `.`, or external absolute path) via native folder picker opening directly at the repository's `root_path`.
+- **Milestones & Embedded PTY Workflow Terminal (`BF-03`)**: Group work into `Workflow` or `Quick/Fix` Milestones (plus a default `General` fallback). Workflow stages use a 2-tier model: **Global Default** preset (`workflow_stages`) + optional **Per-Milestone Override** (`milestone_workflow_stages` with `"Override for Milestone"` and `"Reset to Global"`). Run stages directly inside a theme-matched light `xterm.js` + `node-pty` terminal (`agy -i` interactive mode, max 1 active PTY per repo, non-zero exit retention with Retry, Close & Rescan fallback, and automatic completion callback).
 - **Kanban Board & Task CRUD (`BF-04`)**: Cross-repository (`All Repositories Board`) and per-repository Kanban boards with Repository, Milestone, Task Type (`Coding`/`Non-Coding`), Priority, and Search filters. Supports drag-and-drop (`@dnd-kit`) and hover next-column arrow buttons. Coding tasks enforce strict disk existence on `target_path`.
 - **MR-Style Git Diff Review & Isolated Selective Commit (`BF-06`)**: Discovers the repository Git root and any distinct external Git roots for Coding tasks, groups diffs by task (`Unassigned Changes` for unmatched files), skips symlink target contents on untracked previews, and commits strictly selected files via `git add -N` + `git commit --only` (or temp `GIT_INDEX_FILE` on unborn `HEAD`) without sweeping unrelated pre-staged files. Optional default-unchecked `"Mark selected tasks as Done after commit succeeds"`.
 - **Warm Minimalist Light-Only UI**: 3-layer design tokens (`Primitive -> Semantic -> Component`), `Plus Jakarta Sans` UI font + `IBM Plex Mono` for paths/CLI/diffs/terminal, light terminal canvas (`#FAF9F7`/`#1C1917`), and outline-only edge banners.
@@ -57,7 +57,7 @@ Installs the 8 self-contained TaskSelf skills (`skills/rtm-workflow/rtm-*`) into
 
 - **Stack**: Electron `34`, `electron-vite`, React `19`, TypeScript `5.7`, Tailwind CSS `3.4`, SQLite (`better-sqlite3`, WAL, `foreign_keys = ON`, `busy_timeout = 5000`, NanoID PKs), `Hono` loopback HTTP server, `Zod`, `@tanstack/react-query`, `@dnd-kit`, `node-pty`, `@xterm/xterm`.
 - **SQLite Database**: `~/.config/repo-task-manager/data.db` (`%APPDATA%\repo-task-manager\data.db` on Windows).
-  - Tables: `repositories`, `folder_mappings`, `milestones`, `tasks`, `repo_files_cache`, `workflow_stages`, `workflow_sessions`, `app_settings`, `schema_migrations`.
+  - Tables: `repositories`, `folder_mappings`, `milestones`, `tasks`, `repo_files_cache`, `workflow_stages`, `milestone_workflow_stages`, `workflow_sessions`, `app_settings`, `schema_migrations`.
 - **Structured Logs**: `~/.config/repo-task-manager/logs/app.log` (rotates at 5 MB to `.1`).
 - **Default Settings**: `cli_binary_path = /home/jepoy/.local/bin/agy`, `api_port = 43123` (port changes require app restart).
 
@@ -67,7 +67,7 @@ Strictly bound to loopback `127.0.0.1`. If the configured port is already in use
 
 - **Health**: `GET /api/health`
 - **Repositories**: `GET|POST /api/repositories`, `PATCH|DELETE /api/repositories/:id`, `POST /api/repositories/:id/scan`, `GET|PUT /api/repositories/:id/mappings`, `GET /api/repositories/:id/files?category=&search=`
-- **Milestones**: `GET|POST /api/milestones?repository_id=`, `GET|PATCH|DELETE /api/milestones/:id`, `GET /api/milestones/:id/stages`
+- **Milestones**: `GET|POST /api/milestones?repository_id=`, `GET|PATCH|DELETE /api/milestones/:id`, `GET /api/milestones/:id/stages`, `GET /api/milestones/:id/workflow-stages`, `POST|DELETE /api/milestones/:id/workflow-stages/override`, `POST /api/milestones/:id/workflow-stages`, `PUT /api/milestones/:id/workflow-stages/reorder`, `PATCH|DELETE /api/milestones/:id/workflow-stages/:stageId`
 - **Tasks**: `GET|POST /api/tasks?repository_id=&milestone_id=&status=&task_type=&priority=&search=`, `PATCH|DELETE /api/tasks/:id`
 - **Workflow Stages & Sessions**: `GET|POST /api/workflow-stages`, `PUT /api/workflow-stages/reorder`, `PATCH|DELETE /api/workflow-stages/:id`, `POST /api/workflow-sessions/:id/complete`
 - **Git Review & Commit**: `GET /api/milestones/:id/git-review`, `POST /api/milestones/:id/git-commit`

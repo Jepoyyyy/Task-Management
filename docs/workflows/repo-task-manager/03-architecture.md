@@ -9,11 +9,11 @@
 | ID | Technical Component / Decision | Layer | Status | Refs |
 |---|---|---|---|---|
 | `TS-01` | Unified Electron Main Process Architecture & `electron-vite` Monorepo Layout | `core` | `ACTIVE` | `D-022`, `D-023`, `FR-18`, `BR-15`, `BR-16` |
-| `TS-02` | SQLite Persistence Schema (WAL Mode, NanoID Keys, 8 Tables & Forward Migrations) | `be` | `ACTIVE` | `D-014`, `D-017`, `D-018`, `D-027`, `D-030`, `FR-06`, `FR-07`, `FR-08`, `BR-02`, `BR-07`, `BR-10` |
-| `TS-03` | Async Read-Only Lazy Auto-Scanner, Folder Category Mapper & Markdown Checklist Parser | `be` | `ACTIVE` | `D-004`, `D-005`, `D-006`, `D-015`, `D-016`, `D-019`, `D-020`, `FR-03`, `FR-04`, `FR-05`, `BR-03`, `BR-04`, `BR-05`, `BR-06`, `BR-11` |
-| `TS-04` | Embedded Local HTTP REST API (`Hono` on `127.0.0.1:43123`) & Zod Validation Contracts | `be` | `ACTIVE` | `D-015`, `D-023`, `D-025`, `D-026`, `FR-14`, `BR-09`, `BR-15` |
+| `TS-02` | SQLite Persistence Schema (WAL Mode, NanoID Keys, 9 Tables incl. `milestone_workflow_stages`, Migration v2) | `be` | `ACTIVE` | `D-014`, `D-017`, `D-018`, `D-030`, `D-031`, `FR-06`, `FR-07`, `FR-08`, `BR-02`, `BR-07`, `BR-10` |
+| `TS-03` | Async Read-Only Lazy Auto-Scanner, 3-Category Folder Mapper (`WorkSpace`/`docs`/`Custom` + External/Root Overrides) & Markdown Checklist Parser | `be` | `ACTIVE` | `D-004`, `D-005`, `D-015`, `D-016`, `D-019`, `D-020`, `D-032`, `FR-03`, `FR-04`, `FR-05`, `BR-03`, `BR-04`, `BR-05`, `BR-06`, `BR-11` |
+| `TS-04` | Embedded Local HTTP REST API (`Hono` on `127.0.0.1:43123`, incl. Milestone Workflow Override Routes) & Zod Validation Contracts | `be` | `ACTIVE` | `D-015`, `D-023`, `D-025`, `D-026`, `D-031`, `FR-14`, `BR-09`, `BR-15` |
 | `TS-05` | Electron Preload `contextBridge` API & Real-Time Event Bus (`rtm:data-changed`) | `core` | `ACTIVE` | `D-022`, `D-023`, `FR-01`, `FR-14`, `BR-15` |
-| `TS-06` | Embedded PTY Terminal Service (`node-pty` + `xterm.js`), Per-Repo Lock & `RTM_*` Env Injection | `core` | `ACTIVE` | `D-024`, `D-025`, `D-026`, `FR-09`, `FR-10`, `BR-13` |
+| `TS-06` | Embedded PTY Terminal Service (`node-pty` + `xterm.js`), `agy -i` Flag, Effective Stage Lookup, Per-Repo Lock & `RTM_*` Env Injection | `core` | `ACTIVE` | `D-024`, `D-025`, `D-026`, `D-031`, `FR-09`, `FR-10`, `BR-13` |
 | `TS-07` | Duplicated Workflow Skill Bundle (`skills/rtm-workflow/`) & HTTP Stage Completion Callback | `core` | `ACTIVE` | `D-024`, `D-026`, `D-027`, `FR-08`, `FR-10`, `BR-12` |
 | `TS-08` | Local Git CLI Service (`/usr/bin/git`), Most-Specific `target_path` Matcher & Isolated Selective Commit | `be` | `ACTIVE` | `D-007`, `D-024`, `D-025`, `D-028`, `FR-15`, `FR-16`, `BR-14`, `BR-15` |
 | `TS-09` | 3-Layer Warm Minimalist Design Token System (Muted Teal, Light-Only, Theme-Matched Light Terminal) | `fe` | `ACTIVE` | `D-022`, `FR-02`, `FR-13` |
