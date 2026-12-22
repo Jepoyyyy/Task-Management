@@ -1,0 +1,19 @@
+appId: com.jepoy.taskself
+productName: TaskSelf
+directories:
+  buildResources: build
+  output: release
+files:
+  - out/**/*
+  - package.json
+  - assets/design-tokens.json
+  - skills/rtm-workflow/**/*
+asarUnpack:
+  - "**/*.node"
+  - "**/node-pty/prebuilds/**/*"
+linux:
+  target:
+    - AppImage
+  category: Development
+  artifactName: TaskSelf-${version}-${arch}.${ext}
+npmRebuild: true

@@ -6,6 +6,7 @@ out/
 dist/
 release/
 *.AppImage
+*.tsbuildinfo
 
 # Local state & DB
 *.db
